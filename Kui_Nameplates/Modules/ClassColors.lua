@@ -10,7 +10,7 @@ local addon = LibStub("AceAddon-3.0"):GetAddon("KuiNameplates")
 local mod = addon:NewModule("ClassColors", addon.Prototype, "AceEvent-3.0")
 local L = LibStub("AceLocale-3.0"):GetLocale("KuiNameplates")
 
-local select, GetPlayerInfoByGUID, tinsert = select, GetPlayerInfoByGUID, tinsert
+local select, tinsert = select, tinsert
 
 local cc_table
 
