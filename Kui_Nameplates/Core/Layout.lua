@@ -199,7 +199,6 @@ do
 end
 ------------------------------------------------------- Frame script handlers --
 local function OnFrameEnter(self)
-	addon:StoreGUID(self, "mouseover")
 	self.highlighted = true
 
 	if self.highlight then
@@ -296,12 +295,6 @@ local function OnFrameHide(self)
 		f.targetGlow:Hide()
 	end
 
-	addon:ClearGUID(f)
-
-	-- remove name from store
-	-- if there are name duplicates, this will be recreated in an onupdate
-	addon:ClearName(f)
-
 	f.active = nil
 	f.lastAlpha = nil
 	f.fadingTo = nil
@@ -396,10 +389,6 @@ local function UpdateFrame(self)
 	-- periodically update the name in order to purge Unknowns due to lag, etc
 	self:SetName()
 
-	-- ensure a frame is still stored for this name, as name conflicts cause
-	-- it to be erased when another might still exist
-	addon:StoreName(self)
-
 	-- reset/update health bar color
 	self:SetHealthColor()
 
@@ -415,9 +404,6 @@ local function UpdateFrame(self)
 
 		addon:SendMessage("KuiNameplates_PostShow", self)
 		self.DispatchPostShow = nil
-
-		-- return guid to an assumed unique name
-		addon:GetGUID(self)
 	end
 end
 
@@ -468,7 +454,6 @@ local function UpdateFrameCritical(self)
 				-- laggy so i'd prefer not to make it longer)
 				self.target = true
 				self.targetDelay = nil
-				addon:StoreGUID(self, "target")
 
 				-- move this frame above others
 				self:SetFrameLevel(3)
@@ -537,13 +522,6 @@ local function IsTrivial(self)
 	-- return self:GetScale() < 1 and not addon.notrivial
 end
 --------------------------------------------------------------- KNP functions --
-function addon:IsNameplate(frame)
-	if frame:GetName() then
-		return false
-	end
-	local o = select(2, frame:GetRegions())
-	return (o and o:GetObjectType() == "Texture" and o:GetTexture() == [[Interface\Tooltips\Nameplate-Border]])
-end
 function addon:InitFrame(frame, unit)
 	-- container for kui objects!
 	frame.kui = CreateFrame("Frame", nil, profile.general.compatibility and frame or WorldFrame)

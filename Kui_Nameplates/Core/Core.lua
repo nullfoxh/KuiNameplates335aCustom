@@ -154,168 +154,38 @@ local defaults = {
 		}
 	}
 }
------------------------------------------- GUID/name storage functions --
-do
-	local knownGUIDs = {} -- GUIDs that we can relate to names (i.e. players)
-	local knownIndex = {}
 
-	-- loaded = visible frames that currently possess this key
-	local loadedGUIDs, loadedNames = {}, {}
-
-	function addon:StoreNameWithGUID(name, guid)
-		-- used to provide aggressive name -> guid matching
-		-- should only be used for players
-		if not name or not guid then
-			return
-		end
-		if knownGUIDs[name] then
-			return
-		end
-		knownGUIDs[name] = guid
-		tinsert(knownIndex, name)
-
-		-- purging index > 100 names
-		if #knownIndex > 100 then
-			knownGUIDs[tremove(knownIndex, 1)] = nil
-		end
-	end
-
-	function addon:GetGUID(f)
-		-- give this frame a guid if we think we already know it
-		if f.player and knownGUIDs[f.name.text] then
-			f.guid = knownGUIDs[f.name.text]
-			loadedGUIDs[f.guid] = f
-
-			addon:SendMessage("KuiNameplates_GUIDAssumed", f)
-		end
-	end
-	function addon:StoreGUID(f, unit, guid)
-		if not unit then
-			return
-		end
-		if not guid then
-			guid = UnitGUID(unit)
-			if not guid then
-				return
-			end
-		end
-
-		if f.guid and loadedGUIDs[f.guid] then
-			if f.guid ~= guid then
-				-- the currently stored guid is incorrect
-				loadedGUIDs[f.guid] = nil
-			else
-				return
-			end
-		end
-
-		f.guid = guid
-		loadedGUIDs[guid] = f
-
-		if UnitIsPlayer(unit) then
-			-- we can probably assume this unit has a unique name
-			-- nevertheless, overwrite this each time. just in case.
-			self:StoreNameWithGUID(f.name.text, guid)
-		elseif loadedNames[f.name.text] == f then
-			-- force the registered f for this name to change
-			loadedNames[f.name.text] = nil
-		end
-
-		--print('got GUID for: '..f.name.text.. '; '..f.guid)
-		addon:SendMessage("KuiNameplates_GUIDStored", f, unit)
-	end
-	function addon:StoreName(f)
-		if not f.name.text or f.guid then
-			return
-		end
-		if not loadedNames[f.name.text] then
-			loadedNames[f.name.text] = f
-		end
-	end
-	function addon:FrameHasName(f)
-		return loadedNames[f.name.text] == f
-	end
-	function addon:FrameHasGUID(f)
-		return loadedGUIDs[f.guid] == f
-	end
-	function addon:ClearName(f)
-		if self:FrameHasName(f) then
-			loadedNames[f.name.text] = nil
-		end
-	end
-	function addon:ClearGUID(f)
-		if self:FrameHasGUID(f) then
-			loadedGUIDs[f.guid] = nil
-		end
-		f.guid = nil
-	end
-	function addon:GetNameplate(guid, name)
-		local gf, nf = loadedGUIDs[guid], loadedNames[name]
-
-		if gf then
-			return gf
-		elseif nf then
-			return nf
-		else
-			return nil
+	function addon:GetNameplate(guid)
+		if not guid then return end
+		local plate = C_NamePlate.GetNamePlateByGUID(guid)
+		if plate and plate.kui then
+			return plate.kui
 		end
 	end
 
 	-- return the given unit's nameplate
 	function addon:GetUnitPlate(unit)
-		return self:GetNameplate(UnitGUID(unit), GetUnitName(unit))
-	end
-
-	-- store an assumed unique name with its guid before it becomes visible
-	local function StoreUnit(unit)
-		if not unit then
-			return
-		end
-		if not UnitIsPlayer(unit) then
-			return
-		end
-
-		local guid = UnitGUID(unit)
-		if not guid then
-			return
-		end
-		if loadedGUIDs[guid] then
-			return
-		end
-
-		local name = GetUnitName(unit)
-		if not name or knownGUIDs[name] then
-			return
-		end
-		addon:StoreNameWithGUID(name, guid)
-
-		-- also send GUIDStored if the frame currently exists
-		local f = addon:GetNameplate(guid, name)
-		if f then
-			addon:StoreGUID(f, unit, guid)
-		else
-			-- equivalent to GUIDStored, but with no currently-visible frame
-			addon:SendMessage("KuiNameplates_UnitStored", unit, name, guid)
+		if not unit then return end
+		local plate = C_NamePlate.GetNamePlateForUnit(unit)
+		if plate and plate.kui then
+			return plate.kui
 		end
 	end
-	
-	--self:RegisterEvent("NAME_PLATE_CREATED")
-	--self:RegisterEvent("NAME_PLATE_OWNER_CHANGED")
-	--self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
-	--self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+
 	function addon:NAME_PLATE_CREATED(event)
-		
 	end
+
 	function addon:NAME_PLATE_OWNER_CHANGED(event, unit)
 		addon:NAME_PLATE_UNIT_REMOVED(nil, unit)
 		addon:NAME_PLATE_UNIT_ADDED(nil, unit)
 	end
+
 	function addon:NAME_PLATE_UNIT_REMOVED(event, unit)
 		local plate = C_NamePlate.GetNamePlateForUnit(unit)
 		if not plate then
 			return false
 		end
-		if plate and addon:IsNameplate(plate) and plate.kui then
+		if plate and plate.kui then
 			for i, p in ipairs(addon.frameList) do
 				if p == plate then
 					tremove(addon.frameList, i)
@@ -324,63 +194,18 @@ do
 			end
 		end
 	end
+
 	function addon:NAME_PLATE_UNIT_ADDED(event, unit)
 		local plate = C_NamePlate.GetNamePlateForUnit(unit)
 		if not plate then
 			return false
 		end
-		if addon:IsNameplate(plate) and not plate.kui then
+		if not plate.kui then
 			addon:InitFrame(plate, unit)
 			tinsert(addon.frameList, plate)
 		end
 	end
-	function addon:UPDATE_MOUSEOVER_UNIT(event)
-		StoreUnit("mouseover")
-		if UnitExists("mouseovertarget") then
-			StoreUnit("mouseovertarget")
-		end
-	end
-	function addon:PLAYER_TARGET_CHANGED(event)
-		StoreUnit("target")
-		if UnitExists("targettarget") then
-			StoreUnit("targettarget")
-		end
-	end
-	function addon:PLAYER_FOCUS_CHANGED(event)
-		StoreUnit("focus")
-		if UnitExists("focustarget") then
-			StoreUnit("focustarget")
-		end
-	end
 
-	local function GetGroupTypeAndCount()
-		local t, stop, start = "raid", GetNumRaidMembers(), 1
-		if stop == 0 then
-			t, stop, start = "party", GetNumPartyMembers(), 0
-		end
-		if stop == 0 then
-			t = nil
-		end
-		return t, stop, start
-	end
-
-	function addon:GroupUpdate()
-		group_update = nil
-
-		local t, stop, start = GetGroupTypeAndCount()
-		if not t then
-			return
-		end
-
-		for i = start, stop do
-			StoreUnit(t .. i)
-		end
-	end
-end
-function addon:QueueGroupUpdate()
-	group_update = true
-	group_update_elapsed = 0
-end
 ------------------------------------------------------------ helper functions --
 -- cycle all frames' fontstrings and reset the font
 function addon:UpdateAllFonts()
@@ -509,28 +334,6 @@ end
 ------------------------------------------------------------ main update loop --
 do
 	local WorldFrame, tinsert, select = WorldFrame, tinsert, select
-	function addon:OnUpdate()
-	--	-- find new nameplates
-	--	local frames = select("#", WorldFrame:GetChildren())
-	--	if frames ~= self.numFrames then
-	--		local f
-	--		for i = 1, frames do
-	--			f = select(i, WorldFrame:GetChildren())
-	--			if self:IsNameplate(f) and not f.kui then
-	--				self:InitFrame(f)
-	--				tinsert(self.frameList, f)
-	--			end
-	--		end
-	--		self.numFrames = frames
-	--	end
-		-- process group update queue
-		if group_update then
-			group_update_elapsed = group_update_elapsed + .1
-			if group_update_elapsed > GROUP_UPDATE_INTERVAL then
-				self:GroupUpdate()
-			end
-		end
-	end
 end
 ------------------------------------------------------------------------ init --
 function addon:OnInitialize()
@@ -652,18 +455,11 @@ function addon:OnEnable()
 	self:configChangedListener()
 
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
-	self:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
-	self:RegisterEvent("PLAYER_TARGET_CHANGED")
-	self:RegisterEvent("PLAYER_FOCUS_CHANGED")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED")
-	self:RegisterEvent("PARTY_MEMBERS_CHANGED", "QueueGroupUpdate")
-	self:RegisterEvent("RAID_ROSTER_UPDATE", "QueueGroupUpdate")
-
 	self:RegisterEvent("NAME_PLATE_CREATED")
 	self:RegisterEvent("NAME_PLATE_OWNER_CHANGED")
 	self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 	self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 
-	self:ScheduleRepeatingTimer("OnUpdate", 0.1)
 end

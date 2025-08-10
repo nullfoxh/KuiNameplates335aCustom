@@ -97,7 +97,7 @@ local function SetIncomingWarning(self, amount)
 end
 
 -------------------------------------------------------------- Event handlers --
-function mod:COMBAT_LOG_EVENT_UNFILTERED(_, castTime, event, guid, name, _, targetGUID, targetName, _, _, spellName, spellSchool, amount)
+function mod:COMBAT_LOG_EVENT_UNFILTERED(_, castTime, event, guid, _, _, targetGUID, _, _, _, spellName, spellSchool, amount)
 	if not (guid and targetGUID) then
 		return
 	end
@@ -105,16 +105,10 @@ function mod:COMBAT_LOG_EVENT_UNFILTERED(_, castTime, event, guid, name, _, targ
 	if warningEvents[event] then
 		if event == "SPELL_HEAL" or event == "SPELL_PERIODIC_HEAL" then
 			-- fetch the spell's target's nameplate
-			guid, name = targetGUID, targetName
+			guid = targetGUID
 		end
 
-		if self.db.profile.useNames and name then
-			name = name and name:gsub("%-.+$", "") -- remove realm names
-		else
-			name = nil
-		end
-
-		local f = addon:GetNameplate(guid, name)
+		local f = addon:GetNameplate(guid)
 		if f then
 			if not f.castWarning or f.trivial then
 				return
